@@ -1,9 +1,16 @@
+import decky
+
+
 class Plugin:
     # noinspection PyMethodMayBeStatic
-    async def get_bazzite_branch(self) -> str | None:
+    async def get_bazzite_branch(self) -> str:
         try:
-            file = open("/etc/bazzite/image_branch")
-            branch = file.read()
-            return branch
-        finally:
+            with open("/etc/bazzite/image_branch") as file:
+                branch = file.read().strip()
+        except OSError as err:
+            decky.logger.warning(f"Can't read the Bazzite branch, assuming stable: {err}")
             return "stable"
+        if not branch:
+            decky.logger.warning("/etc/bazzite/image_branch is empty, assuming stable")
+            return "stable"
+        return branch

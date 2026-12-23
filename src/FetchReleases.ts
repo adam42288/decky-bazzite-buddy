@@ -2,13 +2,20 @@ import {callable} from "@decky/api";
 
 const getBazziteBranch = callable<[], string>("get_bazzite_branch");
 
-export async function isBazziteBranchTesting() {
+// Stable releases are the non-prerelease ones; testing and unstable releases are
+// both prereleases, told apart by their tag prefix (testing-45.…, unstable-45.…).
+function releaseMatchesBranch(release: any, branch: string) {
+  if (branch === "stable") return !release.prerelease;
+  return release.prerelease && typeof release.tag_name === "string" && release.tag_name.startsWith(`${branch}-`);
+}
+
+export async function isBazziteBranchPrerelease() {
   const branch = await getBazziteBranch();
-  return branch === "testing";
+  return branch !== "stable";
 }
 
 export async function* fetchReleases(signal?: AbortSignal) {
-  const testing = await isBazziteBranchTesting();
+  const branch = await getBazziteBranch();
   let currentPage = 1;
   let done = false;
 
@@ -36,7 +43,7 @@ export async function* fetchReleases(signal?: AbortSignal) {
       responseJson.sort((a, b) => (new Date(b.created_at)).getTime() - (new Date(a.created_at)).getTime());
 
       for (let release of responseJson) {
-        if (release && ((testing && release.prerelease) || (!testing && !release.prerelease)))
+        if (release && releaseMatchesBranch(release, branch))
           yield release;
       }
     }
